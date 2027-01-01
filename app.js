@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-var VER=5,CAT=null,STK=null,DATA={exp:'',at:'',label:'',orders:[]};
+var VER=6,CAT=null,STK=null,DATA={exp:'',at:'',label:'',orders:[]};
 var KEY='krea-movil',PAY=['Efectivo','Bizum','Tarjeta','Transferencia','Otro'];
 var ACT={ped:['Prendas pedidas','Pedidas','ord'],rec:['Prendas recibidas','Recibidas','rec'],mar:['Prendas marcadas','Marcadas','mar'],ent:['Entregar prendas','Entregadas','del']};
 var app=document.getElementById('app'),bar=document.getElementById('bar');
@@ -54,6 +54,7 @@ function home(){
  if(S.data&&S.data.min>VER)app.appendChild($('p',{cls:'warn',text:'La tablet usa una versión más nueva que esta pantalla. Con cobertura, cierra Krea y ábrela dos veces para actualizarla.'}));
  app.appendChild($('div',{cls:'two'},$('button',{cls:'p',text:'Nuevo encargo',on:function(){go({v:'new'});}}),$('button',{text:'No está en la lista',on:function(){go({v:'free'});}})));
  if(STK)app.appendChild($('button',{cls:'wide',style:'margin-top:8px',text:'Stock',on:function(){go({v:'stock'});}}));
+ if(DATA.todo)app.appendChild(tiles());
  var s=$('input',{type:'search',placeholder:'Buscar cliente o número',value:q,'aria-label':'Buscar encargo'}),list=$('div',{style:'margin-top:12px'});
  s.style.marginTop='12px';s.oninput=function(){q=s.value;fill();};
  function fill(){list.textContent='';var k=q.toLowerCase().trim(),c=0;DATA.orders.forEach(function(o){if(k&&(o.n+' '+o.c).toLowerCase().indexOf(k)<0)return;c++;var t=state(o),u=sum(t,'q');
@@ -131,6 +132,42 @@ function vOrder(o){var t=state(o),u=sum(t,'q');
  t.l.forEach(function(x){c.appendChild($('div',{cls:'row'},$('div',{},$('b',{text:x.q+' × '+x.t}),$('div',{cls:'muted',text:'Pedidas '+x.ord+' · Recibidas '+x.rec+' · Marcadas '+x.mar+' · Entregadas '+x.del}))));});
  t.d.forEach(function(x){c.appendChild($('div',{cls:'row'},$('div',{},$('b',{text:'DTI: '+x.t}),$('div',{cls:'muted',text:x.s==='no'?'Sin pedir':x.s==='pedido'?'Pedido':'Recibido'}))));});
  app.appendChild(c);}
+
+/* «Por hacer»: lo pendiente de todos los encargos, con las reglas de «Por pedir» de la tablet y contando lo ya anotado aquí */
+var TODO={ped:['Prendas por pedir','pedidas'],rec:['Prendas por recibir','recibidas'],mar:['Prendas para marcar','marcadas'],dp:['DTI por pedir','pedidos'],dr:['DTI por recibir','recibidos'],ent:['Listas para entregar','']};
+function todo(){var T={ped:[],rec:[],mar:[],dp:[],dr:[],ent:[],esp:[],blq:[],dis:[],sub:[]};
+ DATA.orders.forEach(function(o){if(o.z)return;var s=state(o),e=0;
+  s.l.forEach(function(x,i){var L=o.l[i],n=x.q-x.ord,w=L.w||'';function put(k,n,y){if(n>0)T[k].push({o:o,i:i,x:L,n:n,y:y});}
+   if(/DTI/.test(w)){var ds=s.d.filter(function(d,j){return L.dk.indexOf(o.d[j].k)>=0;});w=ds.every(function(d){return d.s==='recibido';})?'':ds.some(function(d){return d.s==='no';})?'Falta pedir el DTI':'Falta el DTI (pedido)';}
+   put(L.h?'esp':'ped',n);put('rec',x.ord-x.rec);if(!x.nm)put(w?'blq':'mar',x.rec-x.mar,w);e+=Math.max(0,x.mar-x.del);});
+  s.d.forEach(function(d,j){var D=o.d[j];if(!D.p||d.s==='recibido')return;T[d.s==='pedido'?'dr':D.p==='dis'?'dis':D.p==='esp'?'esp':'dp'].push({o:o,i:j,d:D});});
+  (o.sb||[]).forEach(function(t){T.sub.push({o:o,d:{t:t}});});
+  if(e)T.ent.push({o:o,n:e,all:e===sum(s,'q')-sum(s,'del'),pend:s.pend});});
+ return T;}
+function units(a){return a.reduce(function(t,r){return t+(r.n||1);},0);}
+function who(r){return r.o.c+' · '+r.o.n;}
+function tiles(){var T=todo(),g=$('div',{cls:'two'});Object.keys(TODO).forEach(function(k){var n=k==='ent'?units(T.ent):units(T[k]);g.appendChild($('button',{cls:'tile',on:function(){go({v:'todo',k:k});}},$('b',{text:String(n)}),' '+TODO[k][0]));});
+ return $('div',{cls:'card',style:'margin-top:12px'},$('h2',{text:'Por hacer'}),g);}
+function only(card,t,a,f){if(!a.length)return;card.appendChild($('h3',{text:t}));a.forEach(function(r){card.appendChild($('div',{cls:'row'},$('div',{},(r.x?r.n+' × '+r.x.t:'DTI: '+r.d.t),$('div',{cls:'muted',text:who(r)+(f&&r.y?' · '+r.y:'')}))));});}
+function vTodo(k){var T=todo(),R=T[k],card=$('div',{cls:'card',style:'margin-top:12px'},$('h2',{text:TODO[k][0]})),dti=k==='dp'||k==='dr',pick=[],btn;app.appendChild(back());app.appendChild(card);
+ if(!R.length)card.appendChild($('p',{cls:'muted',text:'No hay nada pendiente aquí.'}));
+ if(k==='ent'){R.forEach(function(r){card.appendChild($('button',{cls:'ord',on:function(){go({v:'act',n:r.o.n,k:'ent'});}},$('strong',{text:r.o.c}),$('span',{cls:'muted',text:r.o.n+' · Entrega '+r.o.due}),$('span',{text:r.n+(r.n===1?' prenda lista':' prendas listas')+(r.all?', encargo completo':', el resto todavía no')}),$('span',{text:r.pend>0?'Por cobrar: '+money(r.o,r.pend):'Cobrado'})));});return;}
+ function count(){var n=pick.reduce(function(a,p){return a+(p.c.checked?p.v:0);},0);btn.textContent='Anotar '+TODO[k][1]+' ('+n+')';btn.disabled=!n;}
+ var by={};R.slice().sort(function(a,b){return dti?0:a.x.t.localeCompare(b.x.t);}).forEach(function(r){var b=dti?'':r.x.b||'Otros';(by[b]=by[b]||[]).push(r);});
+ Object.keys(by).sort().forEach(function(b){var mine=[];card.appendChild($('div',{cls:'grp'},$('button',{text:'Todas',on:function(){var on=!mine.every(function(p){return p.c.checked;});mine.forEach(function(p){p.c.checked=on;p.st.hidden=!on||p.r.n<2;});count();}}),$('h3',{text:(b?b+' · ':'')+units(by[b])+(dti?' DTI':units(by[b])===1?' prenda':' prendas')})));
+  by[b].forEach(function(r){var c=$('input',{type:'checkbox'}),out=$('output',{text:String(r.n||1)}),p={r:r,c:c,v:r.n||1};
+   function st(d){return function(){p.v=Math.min(r.n,Math.max(1,p.v+d));out.textContent=p.v;count();};}
+   p.st=$('div',{cls:'step',hidden:true},$('button',{text:'−','aria-label':'Una menos',on:st(-1)}),out,$('button',{text:'+','aria-label':'Una más',on:st(1)}));
+   c.onchange=function(){p.st.hidden=!c.checked||!(r.n>1);count();};mine.push(p);pick.push(p);
+   card.appendChild($('div',{cls:'pick'},$('label',{cls:'row'},c,$('div',{},$('b',{text:dti?r.d.t:r.n+' × '+r.x.t}),$('div',{cls:'muted',text:who(r)+(k==='mar'&&r.x.rs?' · '+(r.x.rs>=r.n?'del stock':r.x.rs+' del stock'):'')}))),p.st));});});
+ if(R.length){var d=dateIn();btn=$('button',{cls:'p wide',style:'margin-top:14px',on:function(){var os=[],n=0;
+   pick.forEach(function(p){if(!p.c.checked)return;n+=p.v;var g=os.filter(function(x){return x.o===p.r.o;})[0];if(!g)os.push(g={o:p.r.o,u:[]});g.u.push(dti?[p.r.i,p.r.d.t,p.r.d.k]:[p.r.i,p.v,p.r.x.t,p.r.x.k]);});
+   os.forEach(function(g){var m={o:g.o.n,c:g.o.c,date:d.value||today(),x:''};if(dti){m.k='dti';m.d=g.u;m.s=k==='dp'?'pedido':'recibido';}else{m.k=k;m.u=g.u;}add(m);});
+   go({v:'todo',k:k},'Anotado: '+n+' '+TODO[k][1]+', en '+os.length+(os.length===1?' encargo.':' encargos.'));}});card.appendChild(field('Fecha',d));card.appendChild(btn);count();}
+ if(k==='ped')only(card,'En espera, no pedir aún',T.esp.filter(function(r){return r.x;}));
+ if(k==='mar'){only(card,'Recibidas, pero todavía no se pueden marcar',T.blq,1);}
+ if(k==='dp'){only(card,'Sin diseño aprobado: no pedir aún',T.dis);only(card,'En espera, no pedir aún',T.esp.filter(function(r){return r.d;}));only(card,'Sublimación por imprimir (se anota en la tablet)',T.sub);}
+ if(DATA.acc)card.appendChild($('p',{cls:'muted',style:'margin-top:12px',text:'Los presupuestos aceptados que aún no son encargo solo salen en la tablet.'}));}
 
 function vAct(o,k){var t=state(o),f=ACT[k][2],card=$('div',{cls:'card',style:'margin-top:12px'},$('h2',{text:ACT[k][0]}),$('p',{cls:'muted',text:o.c+'. '+(k==='ped'?'Salen todas las que faltan.':'Salen las que ya estaban '+{rec:'pedidas',mar:'recibidas',ent:'marcadas'}[k]+' en la tablet.')+' Corrige lo que no cuadre.'})),val=[],outs=[],lefts=[],prev={rec:'ord',mar:'rec',ent:'mar'}[k];
  t.l.forEach(function(x,i){var left=x.q-x[f];if(left<=0)return;val[i]=prev?Math.min(left,Math.max(0,x[prev]-x[f])):left;var out=$('output',{text:String(val[i])});outs[i]=out;lefts[i]=left;
@@ -288,7 +325,7 @@ function render(){app.textContent='';head();
  if(!store)app.appendChild($('p',{cls:'warn',text:'Aquí no se puede guardar. Envía lo anotado antes de cerrar o se perderá.'}));
  if(S.data&&today()!==DATA.at&&view.v==='home')app.appendChild($('p',{cls:'warn',text:'Estos datos son del '+DATA.label+'. Lo que hayas cambiado después en la tablet no sale aquí, pero puedes anotar igual.'}));
  var o=view.n&&order(view.n);if(view.n&&!o)view={v:'home'}; /* la tablet lo ha cerrado mientras tanto */
- if(view.v==='ord')vOrder(o);else if(view.v==='act')vAct(o,view.k);else if(view.v==='dti')vDti(o,view.s);else if(view.v==='cob')vCob(o);else if(view.v==='new')vNew();else if(view.v==='free')vFree();else if(view.v==='send')vSend();else if(view.v==='load')vLoad();else if(view.v==='nube')vNube();else if(view.v==='cat'&&CAT)vCat();else if(view.v==='line'&&CAT)vLine();else if(view.v==='stock'&&STK)vStock();else home();
+ if(view.v==='ord')vOrder(o);else if(view.v==='todo')vTodo(view.k);else if(view.v==='act')vAct(o,view.k);else if(view.v==='dti')vDti(o,view.s);else if(view.v==='cob')vCob(o);else if(view.v==='new')vNew();else if(view.v==='free')vFree();else if(view.v==='send')vSend();else if(view.v==='load')vLoad();else if(view.v==='nube')vNube();else if(view.v==='cat'&&CAT)vCat();else if(view.v==='line'&&CAT)vLine();else if(view.v==='stock'&&STK)vStock();else home();
  var n=unsent().length;bar.hidden=view.v!=='home'&&view.v!=='ord';bar.firstChild.textContent='';
  bar.firstChild.appendChild($('button',{cls:(n?'p ':'')+'wide',disabled:!S.notes.length,text:linked()?(n?'Sin subir todavía ('+n+')':S.notes.length?'En Dropbox, por aplicar en la tablet ('+S.notes.length+')':'Nada pendiente'):n?'Enviar a la tablet ('+n+')':'Nada pendiente de enviar',on:function(){go({v:'send'});}}));}
 
