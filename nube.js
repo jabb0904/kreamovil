@@ -12,7 +12,7 @@ function unseal(pass,t){t=String(t).trim();if(t.slice(0,7)!=='KREAC1.')return Pr
  return key(pass,o.slice(0,16)).then(function(k){return crypto.subtle.decrypt({name:'AES-GCM',iv:o.slice(16,28)},k,o.slice(28));}).then(function(p){return new TextDecoder().decode(p);},function(){throw new Error('La clave de cifrado no coincide, o el fichero está dañado.');});}
 function conf(c){try{if(c===null)localStorage.removeItem(KEY);else if(c)localStorage.setItem(KEY,JSON.stringify(c));return JSON.parse(localStorage.getItem(KEY));}catch(e){return null;}}
 /* Dropbox: permiso limitado a su propia carpeta de aplicación, sin clave secreta (OAuth con PKCE). APP es la «App key», que es pública */
-var APP='',API='https://api.dropboxapi.com',CON='https://content.dropboxapi.com',PEND=KEY+'-permiso';
+var APP='rzomvynjpid0w2o',API='https://api.dropboxapi.com',CON='https://content.dropboxapi.com',PEND=KEY+'-permiso';
 function url64(u){return b64(u).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
 function http(u,o){o.method='POST';o.credentials='omit';o.cache='no-store';o.signal=AbortSignal.timeout(20000);
  return fetch(u,o).catch(function(e){throw new Error(e.name==='TimeoutError'?'Dropbox no responde.':'No hay conexión con Dropbox.');});}
