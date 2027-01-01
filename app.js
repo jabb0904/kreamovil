@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-var VER=7,CAT=null,STK=null,DATA={exp:'',at:'',label:'',orders:[]};
+var VER=8,CAT=null,STK=null,DATA={exp:'',at:'',label:'',orders:[]};
 var KEY='krea-movil',PAY=['Efectivo','Bizum','Tarjeta','Transferencia','Otro'];
 var ACT={ped:['Prendas pedidas','Pedidas','ord'],rec:['Prendas recibidas','Recibidas','rec'],mar:['Prendas marcadas','Marcadas','mar'],ent:['Entregar prendas','Entregadas','del']};
 var app=document.getElementById('app'),bar=document.getElementById('bar');
@@ -184,7 +184,7 @@ function vTodo(k){var T=todo(),R=T[k],card=$('div',{cls:'card',style:'margin-top
    delete S.draft['t-'+k];save();go({v:'todo',k:k},'Anotado: '+n+' '+TODO[k][1]+', en '+os.length+(os.length===1?' encargo.':' encargos.'));}});  if(k==='ped'&&DATA.tex&&R.some(function(r){return DATA.tex.b[r.x.b];})){tex=texBox(function(){var c=pick.filter(function(p){return p.c.checked;});return{all:!c.length,ls:(c.length?c:pick).map(function(p){return{r:p.r,v:c.length?p.v:p.r.n};})};});card.appendChild(tex.el);}card.appendChild(field('Fecha',d));card.appendChild(btn);count();}
  if(k==='ped')only(card,'En espera, no pedir aún',T.esp.filter(function(r){return r.x;}));
  if(k==='mar'){only(card,'Recibidas, pero todavía no se pueden marcar',T.blq,1);}
- if(k==='dp'){only(card,'Sin diseño aprobado: no pedir aún',T.dis);only(card,'En espera, no pedir aún',T.esp.filter(function(r){return r.d;}));only(card,'Sublimación por imprimir (se anota en la tablet)',T.sub);}
+ if(k==='dp'){only(card,'Sin diseño aprobado: no pedir aún',T.dis);only(card,'En espera, no pedir aún',T.esp.filter(function(r){return r.d;}));only(card,'Por imprimir aquí (se anota en la tablet)',T.sub);}
  if(DATA.acc)card.appendChild($('p',{cls:'muted',style:'margin-top:12px',text:'Los presupuestos aceptados que aún no son encargo solo salen en la tablet.'}));}
 
 function vAct(o,k){var t=state(o),f=ACT[k][2],card=$('div',{cls:'card',style:'margin-top:12px'},$('h2',{text:ACT[k][0]}),$('p',{cls:'muted',text:o.c+'. '+(k==='ped'?'Salen todas las que faltan.':'Salen las que ya estaban '+{rec:'pedidas',mar:'recibidas',ent:'marcadas'}[k]+' en la tablet.')+' Corrige lo que no cuadre.'})),val=[],outs=[],lefts=[],prev={rec:'ord',mar:'rec',ent:'mar'}[k];
