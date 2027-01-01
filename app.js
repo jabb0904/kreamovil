@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-var VER=6,CAT=null,STK=null,DATA={exp:'',at:'',label:'',orders:[]};
+var VER=7,CAT=null,STK=null,DATA={exp:'',at:'',label:'',orders:[]};
 var KEY='krea-movil',PAY=['Efectivo','Bizum','Tarjeta','Transferencia','Otro'];
 var ACT={ped:['Prendas pedidas','Pedidas','ord'],rec:['Prendas recibidas','Recibidas','rec'],mar:['Prendas marcadas','Marcadas','mar'],ent:['Entregar prendas','Entregadas','del']};
 var app=document.getElementById('app'),bar=document.getElementById('bar');
@@ -149,21 +149,39 @@ function who(r){return r.o.c+' · '+r.o.n;}
 function tiles(){var T=todo(),g=$('div',{cls:'two'});Object.keys(TODO).forEach(function(k){var n=k==='ent'?units(T.ent):units(T[k]);g.appendChild($('button',{cls:'tile',on:function(){go({v:'todo',k:k});}},$('b',{text:String(n)}),' '+TODO[k][0]));});
  return $('div',{cls:'card',style:'margin-top:12px'},$('h2',{text:'Por hacer'}),g);}
 function only(card,t,a,f){if(!a.length)return;card.appendChild($('h3',{text:t}));a.forEach(function(r){card.appendChild($('div',{cls:'row'},$('div',{},(r.x?r.n+' × '+r.x.t:'DTI: '+r.d.t),$('div',{cls:'muted',text:who(r)+(f&&r.y?' · '+r.y:'')}))));});}
-function vTodo(k){var T=todo(),R=T[k],card=$('div',{cls:'card',style:'margin-top:12px'},$('h2',{text:TODO[k][0]})),dti=k==='dp'||k==='dr',pick=[],btn;app.appendChild(back());app.appendChild(card);
+/* Mensaje de WhatsApp a Texsol, igual que el de la tablet. Las marcas, el saludo y la firma llegan con los encargos: aquí no hay datos suyos */
+function texsol(ls){var X=DATA.tex,body='',tot=0,miss=[];Object.keys(X.b).forEach(function(b){var by={},a;
+  ls.forEach(function(l){if(l.r.x.b!==b)return;var t=l.r.x.tx;if(!t){miss.push(l);return;}var k=t.slice(0,3).join('|');(by[k]=by[k]||{t:t,q:0}).q+=l.v;});
+  a=Object.keys(by).map(function(k){return by[k];});if(!a.length)return;function c(x,y){return x<y?-1:x>y?1:0;}
+  a.sort(function(x,y){return c(x.t[0],y.t[0])||c(x.t[1],y.t[1])||x.t[3]-y.t[3]||x.t[2].localeCompare(y.t[2],'es',{numeric:true});});
+  body+='\n*'+X.b[b]+'*\n'+a.map(function(x){tot+=x.q;return'- '+x.t[0]+' · '+x.t[1]+' · '+x.t[2]+': '+x.q+(x.q===1?' ud.':' uds.')+'\n';}).join('');});
+ return{n:tot,miss:miss,text:tot?X.h+body+'\nTotal: '+tot+(tot===1?' prenda':' prendas')+'\n\n'+X.f:''};}
+function texBox(get){var box=$('div'),open=false;function draw(){box.textContent='';if(!open){box.appendChild($('button',{cls:'wide',style:'margin-top:8px',text:'Mensaje de WhatsApp a Texsol',on:function(){open=true;draw();box.scrollIntoView({block:'start'});}}));return;}
+  var g=get(),m=texsol(g.ls),st=$('p',{cls:'muted',role:'status'});box.appendChild($('h3',{text:'Mensaje para Texsol'+(m.n?' · '+m.n+(m.n===1?' prenda':' prendas'):'')}));
+  box.appendChild($('p',{cls:'muted',text:g.all?'Van todas las pendientes de Roly, JHK y TH Clothes. Si marcas algunas, irán solo esas.':'Van solo las que has marcado.'}));
+  if(m.miss.length)box.appendChild($('p',{cls:'warn',text:'No van en el mensaje, les falta la talla o el color exactos: '+m.miss.map(function(l){return l.v+' × '+l.r.x.t+' ('+l.r.o.c+')';}).join('; ')+'. No las anotes como pedidas.'}));
+  if(!m.n){box.appendChild($('p',{text:'No hay ninguna prenda completa que pedir a Texsol.'}));return;}
+  var ta=$('textarea',{value:m.text,rows:Math.min(18,m.text.split('\n').length+2),'aria-label':'Mensaje para Texsol'});box.appendChild(ta);
+  function old(){ta.focus();ta.select();var ok=false;try{ok=document.execCommand('copy');}catch(e){}st.textContent=ok?'Copiado. Pégalo en WhatsApp.':'No me deja copiar. Mantén pulsado el texto y elige «Seleccionar todo» y «Copiar».';}
+  box.appendChild($('div',{cls:'two',style:'margin-top:8px'},$('button',{text:'Copiar mensaje',on:function(){if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(ta.value).then(function(){st.textContent='Copiado. Pégalo en WhatsApp.';},old);else old();}}),$('button',{text:'Abrir WhatsApp',on:function(){window.open('https://wa.me/?text='+encodeURIComponent(ta.value),'_blank');}})));
+  box.appendChild(st);box.appendChild($('p',{cls:'muted',text:'El mensaje no anota nada. Cuando lo hayas enviado, marca las prendas y pulsa «Anotar pedidas». No incluye la reposición de stock.'}));}
+ draw();return{el:box,draw:function(){if(open)draw();}};}
+function vTodo(k){var T=todo(),R=T[k],card=$('div',{cls:'card',style:'margin-top:12px'},$('h2',{text:TODO[k][0]})),dti=k==='dp'||k==='dr',pick=[],btn,tex=null,keep=S.draft['t-'+k]||{};function key(r){return r.o.n+'|'+(dti?r.d.k:r.x.k);}app.appendChild(back());app.appendChild(card);
  if(!R.length)card.appendChild($('p',{cls:'muted',text:'No hay nada pendiente aquí.'}));
  if(k==='ent'){R.forEach(function(r){card.appendChild($('button',{cls:'ord',on:function(){go({v:'act',n:r.o.n,k:'ent'});}},$('strong',{text:r.o.c}),$('span',{cls:'muted',text:r.o.n+' · Entrega '+r.o.due}),$('span',{text:r.n+(r.n===1?' prenda lista':' prendas listas')+(r.all?', encargo completo':', el resto todavía no')}),$('span',{text:r.pend>0?'Por cobrar: '+money(r.o,r.pend):'Cobrado'})));});return;}
- function count(){var n=pick.reduce(function(a,p){return a+(p.c.checked?p.v:0);},0);btn.textContent='Anotar '+TODO[k][1]+' ('+n+')';btn.disabled=!n;}
+ function count(){var n=pick.reduce(function(a,p){return a+(p.c.checked?p.v:0);},0);btn.textContent='Anotar '+TODO[k][1]+' ('+n+')';btn.disabled=!n;
+  var d={};pick.forEach(function(p){if(p.c.checked)d[key(p.r)]=p.v;});if(n)S.draft['t-'+k]=d;else delete S.draft['t-'+k];save();if(tex)tex.draw();}
  var by={};R.slice().sort(function(a,b){return dti?0:a.x.t.localeCompare(b.x.t);}).forEach(function(r){var b=dti?'':r.x.b||'Otros';(by[b]=by[b]||[]).push(r);});
  Object.keys(by).sort().forEach(function(b){var mine=[];card.appendChild($('div',{cls:'grp'},$('button',{text:'Todas',on:function(){var on=!mine.every(function(p){return p.c.checked;});mine.forEach(function(p){p.c.checked=on;p.st.hidden=!on||p.r.n<2;});count();}}),$('h3',{text:(b?b+' · ':'')+units(by[b])+(dti?' DTI':units(by[b])===1?' prenda':' prendas')})));
   by[b].forEach(function(r){var c=$('input',{type:'checkbox'}),out=$('output',{text:String(r.n||1)}),p={r:r,c:c,v:r.n||1};
    function st(d){return function(){p.v=Math.min(r.n,Math.max(1,p.v+d));out.textContent=p.v;count();};}
    p.st=$('div',{cls:'step',hidden:true},$('button',{text:'−','aria-label':'Una menos',on:st(-1)}),out,$('button',{text:'+','aria-label':'Una más',on:st(1)}));
-   c.onchange=function(){p.st.hidden=!c.checked||!(r.n>1);count();};mine.push(p);pick.push(p);
+   c.onchange=function(){p.st.hidden=!c.checked||!(r.n>1);count();};if(keep[key(r)]){c.checked=true;p.v=Math.min(r.n||1,keep[key(r)]);out.textContent=p.v;p.st.hidden=!(r.n>1);}mine.push(p);pick.push(p);
    card.appendChild($('div',{cls:'pick'},$('label',{cls:'row'},c,$('div',{},$('b',{text:dti?r.d.t:r.n+' × '+r.x.t}),$('div',{cls:'muted',text:who(r)+(k==='mar'&&r.x.rs?' · '+(r.x.rs>=r.n?'del stock':r.x.rs+' del stock'):'')}))),p.st));});});
  if(R.length){var d=dateIn();btn=$('button',{cls:'p wide',style:'margin-top:14px',on:function(){var os=[],n=0;
    pick.forEach(function(p){if(!p.c.checked)return;n+=p.v;var g=os.filter(function(x){return x.o===p.r.o;})[0];if(!g)os.push(g={o:p.r.o,u:[]});g.u.push(dti?[p.r.i,p.r.d.t,p.r.d.k]:[p.r.i,p.v,p.r.x.t,p.r.x.k]);});
    os.forEach(function(g){var m={o:g.o.n,c:g.o.c,date:d.value||today(),x:''};if(dti){m.k='dti';m.d=g.u;m.s=k==='dp'?'pedido':'recibido';}else{m.k=k;m.u=g.u;}add(m);});
-   go({v:'todo',k:k},'Anotado: '+n+' '+TODO[k][1]+', en '+os.length+(os.length===1?' encargo.':' encargos.'));}});card.appendChild(field('Fecha',d));card.appendChild(btn);count();}
+   delete S.draft['t-'+k];save();go({v:'todo',k:k},'Anotado: '+n+' '+TODO[k][1]+', en '+os.length+(os.length===1?' encargo.':' encargos.'));}});  if(k==='ped'&&DATA.tex&&R.some(function(r){return DATA.tex.b[r.x.b];})){tex=texBox(function(){var c=pick.filter(function(p){return p.c.checked;});return{all:!c.length,ls:(c.length?c:pick).map(function(p){return{r:p.r,v:c.length?p.v:p.r.n};})};});card.appendChild(tex.el);}card.appendChild(field('Fecha',d));card.appendChild(btn);count();}
  if(k==='ped')only(card,'En espera, no pedir aún',T.esp.filter(function(r){return r.x;}));
  if(k==='mar'){only(card,'Recibidas, pero todavía no se pueden marcar',T.blq,1);}
  if(k==='dp'){only(card,'Sin diseño aprobado: no pedir aún',T.dis);only(card,'En espera, no pedir aún',T.esp.filter(function(r){return r.d;}));only(card,'Sublimación por imprimir (se anota en la tablet)',T.sub);}
