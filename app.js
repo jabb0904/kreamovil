@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-var VER=2,CAT=null,DATA={exp:'',at:'',label:'',orders:[]};
+var VER=3,CAT=null,STK=null,DATA={exp:'',at:'',label:'',orders:[]};
 var KEY='krea-movil',PAY=['Efectivo','Bizum','Tarjeta','Transferencia','Otro'];
 var ACT={ped:['Prendas pedidas','Pedidas','ord'],rec:['Prendas recibidas','Recibidas','rec'],mar:['Prendas marcadas','Marcadas','mar'],ent:['Entregar prendas','Entregadas','del']};
 var app=document.getElementById('app'),bar=document.getElementById('bar');
@@ -14,7 +14,7 @@ function es(d){return d?d.split('-').reverse().join('/'):'';}
 function eur(x){var p=(Math.round(x*100)/100).toFixed(2).split('.');return p[0].replace(/\B(?=(\d{3})+(?!\d))/g,'.')+','+p[1]+' €';}
 function num(s){s=String(s).replace(/[€\s]/g,'');if(s.indexOf(',')>=0)s=s.replace(/\./g,'').replace(',','.');else if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');return /^\d+(\.\d+)?$/.test(s)?Math.round(parseFloat(s)*100)/100:0;}
 function dec(x){return x.toFixed(2).replace('.',',');}
-function load(){try{var r=localStorage.getItem(KEY);if(r){var o=JSON.parse(r);if(o&&o.notes)S=o;if(S.data)DATA=S.data;}var t=localStorage.getItem(KEY+'-cat');if(t)CAT=JSON.parse(t);localStorage.setItem(KEY+'-t','1');store=localStorage.getItem(KEY+'-t')==='1';}catch(e){store=false;storeErr=e.name||'error';}}
+function load(){try{var r=localStorage.getItem(KEY);if(r){var o=JSON.parse(r);if(o&&o.notes)S=o;if(S.data)DATA=S.data;}var t=localStorage.getItem(KEY+'-cat');if(t)CAT=JSON.parse(t);t=localStorage.getItem(KEY+'-stk');if(t)STK=JSON.parse(t);localStorage.setItem(KEY+'-t','1');store=localStorage.getItem(KEY+'-t')==='1';}catch(e){store=false;storeErr=e.name||'error';}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));store=true;}catch(e){store=false;storeErr=e.name||'error';}}
 function unsent(){return S.notes.filter(function(n){return!n.sent;});}
 
@@ -53,6 +53,7 @@ function err(f,t){var e=f.querySelector('.err');if(!e){e=$('p',{cls:'warn err',r
 function home(){
  if(S.data&&S.data.min>VER)app.appendChild($('p',{cls:'warn',text:'La tablet usa una versión más nueva que esta pantalla. Con cobertura, cierra Krea y ábrela dos veces para actualizarla.'}));
  app.appendChild($('div',{cls:'two'},$('button',{cls:'p',text:'Nuevo encargo',on:function(){go({v:'new'});}}),$('button',{text:'No está en la lista',on:function(){go({v:'free'});}})));
+ if(STK)app.appendChild($('button',{cls:'wide',style:'margin-top:8px',text:'Stock',on:function(){go({v:'stock'});}}));
  var s=$('input',{type:'search',placeholder:'Buscar cliente o número',value:q,'aria-label':'Buscar encargo'}),list=$('div',{style:'margin-top:12px'});
  s.style.marginTop='12px';s.oninput=function(){q=s.value;fill();};
  function fill(){list.textContent='';var k=q.toLowerCase().trim(),c=0;DATA.orders.forEach(function(o){if(k&&(o.n+' '+o.c).toLowerCase().indexOf(k)<0)return;c++;var t=state(o),u=sum(t,'q');
@@ -75,6 +76,7 @@ function accept(t){var d;try{d=parseFile(t);}catch(e){return e.message;}
  S.data=d;DATA=d;save();return'';}
 function take(t){var e=accept(t);if(e)return go({v:'load'},'',e);q='';go({v:'home'},'Cargados '+DATA.orders.length+' encargos del '+DATA.label+'.');sync();}
 function acceptCat(t){var d=JSON.parse(t);if(!d||d.krea!==2||!Array.isArray(d.cat)||!d.marks||!d.pos)throw new Error('El catálogo de la tablet no se entiende.');CAT=d;localStorage.setItem(KEY+'-cat',t);}
+function acceptStk(t){var d=JSON.parse(t);if(!d||d.krea!==3||!Array.isArray(d.stock))throw new Error('El stock de la tablet no se entiende.');STK=d;localStorage.setItem(KEY+'-stk',t);}
 
 /* Dropbox: sube lo anotado (siempre la lista entera: se puede quitar algo hasta que la tablet lo aplique) y baja encargos y catálogo si han cambiado */
 var busy=null,again=false,net='';
@@ -89,9 +91,9 @@ function sync(){var c=linked();if(!c)return Promise.resolve();if(busy){again=tru
  function bad(e){errs.push(e.message);}
  function push(){var now=ids(),ns=bare(S.notes);if(S.up===now)return Promise.resolve();return Nube.seal(c.key,JSON.stringify({v:1,ver:VER,notes:ns})).then(function(t){return k.put('notas-'+S.dev+'.krea',t);}).then(function(){S.up=now;ns.forEach(function(n){S.notes.forEach(function(m){if(m.id===n.id)m.sent=1;});});save();});}
  function pull(l,n,f){if(!l[n]||R[n]===l[n])return;return k.get(n).then(function(t){return Nube.unseal(c.key,t);}).then(function(t){f(t);R[n]=l[n];save();});}
- busy=push().catch(bad).then(function(){return k.revs();}).then(function(l){return Promise.resolve(pull(l,'encargos.krea',function(t){var e=accept(t);if(e)throw new Error(e);})).catch(bad).then(function(){return pull(l,'catalogo.krea',acceptCat);});}).catch(bad).then(function(){
+ busy=push().catch(bad).then(function(){return k.revs();}).then(function(l){return Promise.resolve(pull(l,'encargos.krea',function(t){var e=accept(t);if(e)throw new Error(e);})).catch(bad).then(function(){return pull(l,'stock.krea',acceptStk);}).catch(bad).then(function(){return pull(l,'catalogo.krea',acceptCat);});}).catch(bad).then(function(){
   busy=null;var d=new Date();net=errs.length?errs[0]:'al día '+pad(d.getHours())+':'+pad(d.getMinutes());
-  if(/^(home|ord|send|cat)$/.test(view.v)&&!/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||''))render();else head();
+  if(/^(home|ord|send|cat|stock)$/.test(view.v)&&!/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||''))render();else head();
   if(again){again=false;return sync();}});
  return busy;}
 function head(){var w=document.getElementById('when');w.textContent=(S.data?'Datos de la tablet: '+DATA.label:'Sin encargos cargados')+(linked()&&net?' · '+net:'');}
@@ -113,7 +115,7 @@ function vLoad(){app.appendChild(back());var card=$('div',{cls:'card',style:'mar
  var f=$('input',{type:'file','aria-label':'Fichero de la tablet'});f.onchange=function(){if(!f.files[0])return;var r=new FileReader();r.onload=function(){take(r.result);};r.onerror=function(){go({v:'load'},'','No he podido leer el fichero.');};r.readAsText(f.files[0]);};
  card.appendChild(f);app.appendChild(card);
  app.appendChild($('button',{cls:'wide',style:'margin-bottom:12px',text:linked()?'Conexión con Dropbox':'Conectar con Dropbox',on:function(){go({v:'nube'});}}));
- if(S.data||S.notes.length){var n=unsent().length,b=$('button',{cls:'wide',text:'Borrar los encargos de este móvil',on:function(){if(b.dataset.ok){S={notes:[],draft:{},data:null};DATA={exp:'',at:'',label:'',orders:[]};CAT=null;localStorage.removeItem(KEY+'-cat');Nube.conf(null);net='';save();return go({v:'home'},'Borrado, también la conexión con Dropbox. La tablet no cambia.');}b.dataset.ok=1;b.textContent=n?'Se perderán '+n+' sin enviar. Pulsa otra vez para borrar':'Pulsa otra vez para borrar';}});app.appendChild(b);}
+ if(S.data||S.notes.length){var n=unsent().length,b=$('button',{cls:'wide',text:'Borrar los encargos de este móvil',on:function(){if(b.dataset.ok){S={notes:[],draft:{},data:null};DATA={exp:'',at:'',label:'',orders:[]};CAT=STK=null;localStorage.removeItem(KEY+'-cat');localStorage.removeItem(KEY+'-stk');Nube.conf(null);net='';save();return go({v:'home'},'Borrado, también la conexión con Dropbox. La tablet no cambia.');}b.dataset.ok=1;b.textContent=n?'Se perderán '+n+' sin enviar. Pulsa otra vez para borrar':'Pulsa otra vez para borrar';}});app.appendChild(b);}
  app.appendChild($('p',{cls:'muted',text:'Los encargos se guardan solo en este móvil. Versión '+VER+'.'}));}
 
 function vOrder(o){var t=state(o),u=sum(t,'q');
@@ -191,13 +193,33 @@ function newLines(D){var w=$('div',{style:'margin-top:14px'});D.l=D.l||[];
  if(D.l.length)w.appendChild($('p',{style:'margin:10px 0 0'},$('b',{text:'Total: '+both(lineSum(D.l))})));
  w.appendChild($('p',{cls:'muted',style:'margin:6px 0 0',text:'Precios de la tablet del '+CAT.label+'.'}));return w;}
 function flat(t){return String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');}
-function vCat(){var s=$('input',{type:'search',placeholder:'Nombre o referencia','aria-label':'Buscar prenda'}),list=$('div',{style:'margin-top:12px'});app.appendChild(back({v:'new'}));
+function vCat(){var s=$('input',{type:'search',placeholder:'Nombre o referencia','aria-label':'Buscar prenda'}),list=$('div',{style:'margin-top:12px'}),free={},t0=told();if(STK)STK.stock.forEach(function(x){var k=flat(x.r);free[k]=(free[k]||0)+Math.max(0,x.a-(t0.get(x)||0));});app.appendChild(back({v:'new'}));
  app.appendChild($('div',{cls:'card',style:'margin-top:12px'},$('h2',{text:'Elegir prenda'}),s,list));
  function fill(){var k=flat(s.value).split(/\s+/).filter(Boolean),c=0;list.textContent='';if(!k.length)return list.appendChild($('p',{cls:'muted',text:'Escribe parte del nombre o la referencia. Hay '+CAT.cat.length+' prendas.'}));
   CAT.cat.some(function(p){var t=flat(p.n+' '+p.r);if(!k.every(function(x){return t.indexOf(x)>=0;}))return false;if(++c>30){list.appendChild($('p',{cls:'muted',text:'Hay más. Escribe algo más para afinar.'}));return true;}
-   list.appendChild($('button',{cls:'ord',on:function(){var D=S.draft.new=S.draft.new||{};D.e={i:p.i,n:p.n+' (ref. '+p.r+')',tech:p.o?'':'DTI',mk:[],r:[]};D.ei=-1;save();go({v:'line'});}},$('strong',{text:p.n}),$('span',{cls:'muted',text:'ref. '+p.r})));});
+   list.appendChild($('button',{cls:'ord',on:function(){var D=S.draft.new=S.draft.new||{};D.e={i:p.i,n:p.n+' (ref. '+p.r+')',tech:p.o?'':'DTI',mk:[],r:[]};D.ei=-1;save();go({v:'line'});}},$('strong',{text:p.n}),$('span',{cls:'muted',text:'ref. '+p.r+(free[flat(p.r)]?' · '+free[flat(p.r)]+' en stock':'')})));});
   if(!c)list.appendChild($('p',{cls:'muted',text:'Ninguna coincide. Puedes escribirla en las notas del encargo.'}));}
  s.oninput=fill;fill();setTimeout(function(){s.focus();},0);}
+/* Stock: la tablet manda lo libre; aquí se resta además lo de los encargos nuevos anotados en este móvil */
+function last(s){return flat(s.split('·').pop()).trim();}
+function stkOf(ref,g,s,c){if(!STK)return null;var m=STK.stock.filter(function(x){return flat(x.r)===flat(ref)&&flat(x.c)===flat(c);}),w=flat([g,s].filter(Boolean).join(' · ')),e=m.filter(function(x){return flat(x.s)===w;});
+ if(e.length)return e[0];e=m.filter(function(x){return last(x.s)===last(w);});return e.length===1?e[0]:null;}
+function refOf(i){return i.slice(i.indexOf(':')+1);}
+function told(skip){var m=new Map(),D=S.draft.new||{};function add(ls,k){(ls||[]).forEach(function(l,i){if(i!==k)l.r.forEach(function(r){var x=stkOf(refOf(l.i),r[0],r[1],r[2]);if(x)m.set(x,(m.get(x)||0)+r[3]);});});}
+ S.notes.forEach(function(o){if(o.k==='new')add(o.l);});add(D.l,skip);return m;}
+function stkTxt(l,x,ei){if(!STK||!x[2]&&prod(l.i).k.length)return'';var s=stkOf(refOf(l.i),x[0],x[1],x[2]);if(!s)return' · Sin stock';
+ var f=Math.max(0,s.a-(told(ei).get(s)||0)),q=l.r.reduce(function(a,r){return a+(stkOf(refOf(l.i),r[0],r[1],r[2])===s?r[3]:0);},0);return f<=0?' · Sin stock libre':' · Stock: '+f+(f===1?' libre':' libres')+(q>f?', faltan '+(q-f):'');}
+function vStock(){var s=$('input',{type:'search',placeholder:'Prenda, referencia, talla o color',value:view.q||'','aria-label':'Buscar en el stock'}),list=$('div',{style:'margin-top:12px'});app.appendChild(back());
+ app.appendChild($('div',{cls:'card',style:'margin-top:12px'},$('h2',{text:'Stock'}),$('p',{cls:'muted',text:'De la tablet, del '+STK.label+'. Libre es lo que no está reservado ni lo pide otro encargo.'}),s,list));
+ function fill(){view.q=s.value;var k=flat(s.value).split(/\s+/).filter(Boolean),by={},c=0,t0=told();list.textContent='';
+  STK.stock.forEach(function(x){var t=flat(x.n+' '+x.r+' '+x.c),z=flat(x.s).split(/[^a-z0-9\/]+/);if(!k.every(function(w){return t.indexOf(w)>=0||z.indexOf(w)>=0;}))return;var id=x.r+'|'+x.n;(by[id]=by[id]||[]).push(x);});
+  Object.keys(by).forEach(function(id){var b=by[id],tot=0,box=$('div'),col=null;c++;
+   b.slice().sort(function(a,z){return a.c.localeCompare(z.c);}).forEach(function(x){var t=t0.get(x)||0,f=Math.max(0,x.a-t),why=[];tot+=f;if(x.v)why.push(x.v+(x.v===1?' reservada':' reservadas'));if(x.w)why.push(x.w+(x.w===1?' la pide':' las piden')+' encargos sin reservar');if(t)why.push(t+(t===1?' anotada':' anotadas')+' en este móvil');
+    if(x.c!==col){col=x.c;box.appendChild($('h3',{text:col||'Sin color'}));}
+    box.appendChild($('div',{cls:'row'},$('b',{cls:'sn',text:String(f)}),$('div',{},x.s||'Talla única',why.length?$('div',{cls:'muted',text:why.join(' · ')}):null)));});
+   list.appendChild($('details',{open:!!k.length&&Object.keys(by).length<=3},$('summary',{text:b[0].n+(b[0].r?' (ref. '+b[0].r+')':'')+': '+tot+(tot===1?' libre':' libres')}),box));});
+  if(!c)list.appendChild($('p',{cls:'muted',text:STK.stock.length?'Nada en stock coincide.':'La tablet no tiene stock anotado.'}));}
+ s.oninput=fill;fill();}
 function opts(s,a,v){a.forEach(function(x){s.appendChild($('option',{value:x[0],text:x[1]}));});if(v!==undefined)s.value=v;return s;}
 function vLine(){var D=S.draft.new||{},l=D.e,p=l&&prod(l.i);if(!p)return go({v:'new'},'',l?'Esa prenda ya no está en el catálogo de la tablet.':'');
  var card=$('div',{cls:'card',style:'margin-top:12px'},$('h2',{text:l.n})),rows=$('div'),marks=$('div'),tot=$('p',{style:'margin:14px 0 0',role:'status'}),sz=[],gs={};
@@ -205,7 +227,7 @@ function vLine(){var D=S.draft.new||{},l=D.e,p=l&&prod(l.i);if(!p)return go({v:'
  Object.keys(p.s).forEach(function(k){var g=k.split('|')[0];p.s[k].forEach(function(s){sz.push([g,s,[s||(p.o?'':'Talla única'),multi||p.o?g:''].filter(Boolean).join(' · ')||'Única']);});});
  var col=p.k.length>1?[['','— color —']].concat(p.k.map(function(c){return[c,c];})):p.k.map(function(c){return[c,c];});
  function calc(){save();var w=card.querySelector('.err');if(w)w.remove();if(!l.r.length||l.mk.some(function(m){return!m[1];}))return;price(p,l);save();
-  tot.textContent='';tot.appendChild($('b',{text:'Total: '+both(l.t)}));l.r.forEach(function(x,i){var o=rows.children[i]&&rows.children[i].querySelector('.pu');if(o)o.textContent=eur(x[4])+' cada una sin IVA';});}
+  tot.textContent='';tot.appendChild($('b',{text:'Total: '+both(l.t)}));l.r.forEach(function(x,i){var o=rows.children[i]&&rows.children[i].querySelector('.pu');if(o)o.textContent=eur(x[4])+' cada una sin IVA'+stkTxt(l,x,D.ei);});}
  function addRow(){var x=l.r[l.r.length-1];l.r.push(x?[x[0],x[1],x[2],1,0]:[sz[0][0],sz[0][1],col.length===1?col[0][0]:'',1,0]);}
  if(!l.r.length)addRow();
  function drawRows(){rows.textContent='';l.r.forEach(function(x,i){
@@ -260,7 +282,7 @@ function render(){app.textContent='';head();
  if(!store)app.appendChild($('p',{cls:'warn',text:'Aquí no se puede guardar. Envía lo anotado antes de cerrar o se perderá.'}));
  if(S.data&&today()!==DATA.at&&view.v==='home')app.appendChild($('p',{cls:'warn',text:'Estos datos son del '+DATA.label+'. Lo que hayas cambiado después en la tablet no sale aquí, pero puedes anotar igual.'}));
  var o=view.n&&order(view.n);if(view.n&&!o)view={v:'home'}; /* la tablet lo ha cerrado mientras tanto */
- if(view.v==='ord')vOrder(o);else if(view.v==='act')vAct(o,view.k);else if(view.v==='dti')vDti(o,view.s);else if(view.v==='cob')vCob(o);else if(view.v==='new')vNew();else if(view.v==='free')vFree();else if(view.v==='send')vSend();else if(view.v==='load')vLoad();else if(view.v==='nube')vNube();else if(view.v==='cat'&&CAT)vCat();else if(view.v==='line'&&CAT)vLine();else home();
+ if(view.v==='ord')vOrder(o);else if(view.v==='act')vAct(o,view.k);else if(view.v==='dti')vDti(o,view.s);else if(view.v==='cob')vCob(o);else if(view.v==='new')vNew();else if(view.v==='free')vFree();else if(view.v==='send')vSend();else if(view.v==='load')vLoad();else if(view.v==='nube')vNube();else if(view.v==='cat'&&CAT)vCat();else if(view.v==='line'&&CAT)vLine();else if(view.v==='stock'&&STK)vStock();else home();
  var n=unsent().length;bar.hidden=view.v!=='home'&&view.v!=='ord';bar.firstChild.textContent='';
  bar.firstChild.appendChild($('button',{cls:(n?'p ':'')+'wide',disabled:!S.notes.length,text:linked()?(n?'Sin subir todavía ('+n+')':S.notes.length?'En Dropbox, por aplicar en la tablet ('+S.notes.length+')':'Nada pendiente'):n?'Enviar a la tablet ('+n+')':'Nada pendiente de enviar',on:function(){go({v:'send'});}}));}
 

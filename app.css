@@ -37,3 +37,5 @@ dl{margin:0}dt{color:var(--muted);font-size:.9rem;margin-top:8px}dd{margin:0;fon
 .lrow select{margin-top:0}.mk select+select{margin-top:8px}
 .lq{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
 .lrow>button{margin-top:8px}
+.sn{flex:none;min-width:34px;text-align:center}
+details{border-top:1px solid var(--line)}
