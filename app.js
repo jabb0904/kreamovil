@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-var VER=4,CAT=null,STK=null,DATA={exp:'',at:'',label:'',orders:[]};
+var VER=5,CAT=null,STK=null,DATA={exp:'',at:'',label:'',orders:[]};
 var KEY='krea-movil',PAY=['Efectivo','Bizum','Tarjeta','Transferencia','Otro'];
 var ACT={ped:['Prendas pedidas','Pedidas','ord'],rec:['Prendas recibidas','Recibidas','rec'],mar:['Prendas marcadas','Marcadas','mar'],ent:['Entregar prendas','Entregadas','del']};
 var app=document.getElementById('app'),bar=document.getElementById('bar');
@@ -180,7 +180,7 @@ function own(n,u,of){var b=[0],k;for(k=1;k<=n;k++){b[k]=b[k-1]+u;of.forEach(func
 function price(p,l){var q=l.r.reduce(function(a,x){return a+x[3];},0),t=0;
  if(p.o){var us=l.r.map(function(x){return p.p[x[0]+'|'][0][0];}),same=us.every(function(u){return u===us[0];}),tot=same?own(q,us[0],p.o):0,acc=0;
   l.r.forEach(function(x,i){var y=!same?r2(x[3]*us[i]):i===l.r.length-1?r2(tot-acc):r2(tot*x[3]/q);acc+=y;x[4]=r2(y/x[3]);t+=y;});}
- else l.r.forEach(function(x){x[4]=unit(p,group(p,x[0],x[1]),q,l.mk);t+=r2(x[4]*x[3]);});
+ else l.r.forEach(function(x){x[4]=unit(p,(p.a&&p.a[x[0]+'|'+x[1]+'|'+x[2]])||group(p,x[0],x[1]),q,l.mk);t+=r2(x[4]*x[3]);});
  l.t=r2(t);return l.t;}
 function group(p,g,s){return Object.keys(p.s).filter(function(k){return k.split('|')[0]===g&&p.s[k].indexOf(s)>=0;})[0];}
 function prod(i){return CAT&&CAT.cat.filter(function(p){return p.i===i;})[0];}
@@ -201,7 +201,7 @@ function vCat(){var s=$('input',{type:'search',placeholder:'Nombre o referencia'
   if(!c)list.appendChild($('p',{cls:'muted',text:'Ninguna coincide. Puedes escribirla en las notas del encargo.'}));}
  s.oninput=fill;fill();setTimeout(function(){s.focus();},0);}
 /* Stock: la tablet manda lo libre; aquí se resta además lo de los encargos nuevos anotados en este móvil */
-function last(s){return flat(s.split('·').pop()).trim();}
+function last(s){var x=flat(s.split('·').pop()).trim();return{xxl:'2xl',xxxl:'3xl'}[x]||x;}
 function stkOf(ref,g,s,c){if(!STK)return null;var m=STK.stock.filter(function(x){return flat(x.r)===flat(ref)&&flat(x.c)===flat(c);}),w=flat([g,s].filter(Boolean).join(' · ')),e=m.filter(function(x){return flat(x.s)===w;});
  if(e.length)return e[0];e=m.filter(function(x){return last(x.s)===last(w);});return e.length===1?e[0]:null;}
 function refOf(i){return i.slice(i.indexOf(':')+1);}
