@@ -33,3 +33,7 @@ textarea{min-height:110px}
 #bar>div{max-width:616px;margin:0 auto}
 summary{min-height:44px;padding:10px 0;font-weight:600;cursor:pointer}
 dl{margin:0}dt{color:var(--muted);font-size:.9rem;margin-top:8px}dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.lrow{border-top:1px solid var(--line);padding:10px 0}
+.lrow select{margin-top:0}.mk select+select{margin-top:8px}
+.lq{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.lrow>button{margin-top:8px}

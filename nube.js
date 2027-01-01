@@ -31,10 +31,10 @@ function client(c){var tok=null,till=0;
  return{
   put:function(n,t){return call(CON+'/2/files/upload',{'Content-Type':'application/octet-stream','Dropbox-API-Arg':JSON.stringify({path:'/'+n,mode:'overwrite',mute:true})},t);},
   get:function(n){return call(CON+'/2/files/download',{'Dropbox-API-Arg':JSON.stringify({path:'/'+n})}).then(function(r){return r.text();});},
-  list:function(){var a=[];function add(d){d.entries.forEach(function(x){if(x['.tag']==='file')a.push(x.name);});return d.has_more?rpc('list_folder/continue',{cursor:d.cursor}).then(add):a;}return rpc('list_folder',{path:''}).then(add);},
+  revs:function(){var a={};function add(d){d.entries.forEach(function(x){if(x['.tag']==='file')a[x.name]=x.rev||'1';});return d.has_more?rpc('list_folder/continue',{cursor:d.cursor}).then(add):a;}return rpc('list_folder',{path:''}).then(add);},
   del:function(n){return rpc('delete_v2',{path:'/'+n});}};}
 /* Crea un fichero propio, lo lee, lo compara y lo borra. No toca nada más */
 function test(c,step){var k=client(c),n='prueba-'+Date.now()+'.krea',t='Prueba de Krea: ñ € '+Math.random(),up=false;
  step('Subiendo un fichero cifrado…');
- return seal(c.key,t).then(function(s){return k.put(n,s);}).then(function(){up=true;step('Leyéndolo…');return k.list();}).then(function(l){if(l.indexOf(n)<0)throw new Error('El fichero subido no aparece en la carpeta.');return k.get(n);}).then(function(s){return unseal(c.key,s);}).then(function(x){if(x!==t)throw new Error('Lo leído no coincide con lo subido.');step('Borrándolo…');return k.del(n);}).then(function(){up=false;},function(e){if(!up)throw e;return k.del(n).then(function(){throw e;},function(){throw e;});});}
+ return seal(c.key,t).then(function(s){return k.put(n,s);}).then(function(){up=true;step('Leyéndolo…');return k.revs();}).then(function(l){if(!l[n])throw new Error('El fichero subido no aparece en la carpeta.');return k.get(n);}).then(function(s){return unseal(c.key,s);}).then(function(x){if(x!==t)throw new Error('Lo leído no coincide con lo subido.');step('Borrándolo…');return k.del(n);}).then(function(){up=false;},function(e){if(!up)throw e;return k.del(n).then(function(){throw e;},function(){throw e;});});}
 return{app:function(){return APP;},link:link,connect:connect,conf:conf,client:client,test:test,seal:seal,unseal:unseal};})();
