@@ -1,0 +1,35 @@
+:root{--bg:#f5f3ee;--card:#fff;--ink:#1f2430;--muted:#626977;--line:#e4e0d7;--accent:#c2492f;--soft:#fbe9e4;--ok:#1f7a4d;--oks:#e2f3ea;--warn:#805800;--warns:#fff4d6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,Roboto,Arial,sans-serif;-webkit-text-size-adjust:100%;padding-bottom:96px}
+header{background:var(--ink);color:#fff;padding:12px 14px}
+header b{font-size:1.1rem}header small{display:block;color:#cfd2da}
+main{max-width:640px;margin:0 auto;padding:12px}
+h2{font-size:1.15rem;margin:0 0 8px}h3{font-size:1rem;margin:14px 0 6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin:0 0 12px}
+button{font:inherit;font-weight:600;min-height:48px;border-radius:9px;padding:10px 14px;border:1px solid #cfc9bc;background:#fff;color:var(--ink);cursor:pointer}
+button.p{background:var(--accent);border-color:var(--accent);color:#fff}
+button:disabled{opacity:.45}
+button:focus-visible,input:focus,textarea:focus,select:focus{outline:3px solid #f2b8a8;outline-offset:1px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.wide{width:100%}
+label{display:block;color:var(--muted);font-size:.92rem;margin:10px 0 0}
+input,textarea,select{display:block;width:100%;font:inherit;color:var(--ink);background:#fff;padding:10px;border:1px solid #cfc9bc;border-radius:8px;min-height:48px;margin-top:4px}
+textarea{min-height:110px}
+.muted{color:var(--muted);font-size:.92rem}
+.ok,.warn{border-radius:8px;padding:10px 12px;margin:0 0 12px}
+.ok{background:var(--oks);color:var(--ok)}.warn{background:var(--warns);color:var(--warn)}
+.ord{display:block;width:100%;text-align:left;font-weight:400;padding:14px;margin:0 0 10px;border-color:var(--line)}
+.ord strong{display:block}.ord span{display:block}
+.row{display:flex;gap:8px;align-items:center;border-top:1px solid var(--line);padding:10px 0}
+.row>div:last-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.step{display:flex;align-items:center;flex:none}
+.step button{width:46px;padding:0;font-size:1.3rem}
+.step output{width:34px;text-align:center;font-weight:700}
+.row input[type=checkbox]{width:28px;height:28px;min-height:0;margin:0;flex:none;accent-color:var(--accent)}
+.note{border-top:1px solid var(--line);padding:10px 0;display:flex;gap:10px;align-items:flex-start}
+.note div{flex:1;min-width:0;overflow-wrap:anywhere;white-space:pre-line}
+.note button{min-height:40px;padding:4px 10px;font-size:.9rem}
+#bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 12px}
+#bar>div{max-width:616px;margin:0 auto}
+summary{min-height:44px;padding:10px 0;font-weight:600;cursor:pointer}
+dl{margin:0}dt{color:var(--muted);font-size:.9rem;margin-top:8px}dd{margin:0;font-weight:600;overflow-wrap:anywhere}
