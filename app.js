@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-var VER=3,CAT=null,STK=null,DATA={exp:'',at:'',label:'',orders:[]};
+var VER=4,CAT=null,STK=null,DATA={exp:'',at:'',label:'',orders:[]};
 var KEY='krea-movil',PAY=['Efectivo','Bizum','Tarjeta','Transferencia','Otro'];
 var ACT={ped:['Prendas pedidas','Pedidas','ord'],rec:['Prendas recibidas','Recibidas','rec'],mar:['Prendas marcadas','Marcadas','mar'],ent:['Entregar prendas','Entregadas','del']};
 var app=document.getElementById('app'),bar=document.getElementById('bar');
@@ -209,6 +209,12 @@ function told(skip){var m=new Map(),D=S.draft.new||{};function add(ls,k){(ls||[]
  S.notes.forEach(function(o){if(o.k==='new')add(o.l);});add(D.l,skip);return m;}
 function stkTxt(l,x,ei){if(!STK||!x[2]&&prod(l.i).k.length)return'';var s=stkOf(refOf(l.i),x[0],x[1],x[2]);if(!s)return' · Sin stock';
  var f=Math.max(0,s.a-(told(ei).get(s)||0)),q=l.r.reduce(function(a,r){return a+(stkOf(refOf(l.i),r[0],r[1],r[2])===s?r[3]:0);},0);return f<=0?' · Sin stock libre':' · Stock: '+f+(f===1?' libre':' libres')+(q>f?', faltan '+(q-f):'');}
+/* Medidas de la ficha del fabricante: las de una talla y la tabla completa */
+function cm(x){return String(x).replace('.',',');}
+function sizeTxt(p,x){if(!p.d)return'';var a=p.dx[x[0]+'|'+x[1]];if(!a)return'Sin medida propia para esta talla: mira la tabla';var m=p.d[a[0]].m,l=m.Largo&&m.Largo[a[1]];return'Ancho '+cm(m.Ancho[a[1]])+(l!=null?' × largo '+cm(l):'')+' cm';}
+function sizeTab(p){var d=$('details',{},$('summary',{text:'Medidas de la prenda (cm)'}));p.d.forEach(function(t){var ks=Object.keys(t.m),h=$('tr',{},$('th',{text:'Talla'})),b=$('table',{},h);ks.forEach(function(k){h.appendChild($('th',{text:k}));});
+  t.t.forEach(function(s,i){var r=$('tr',{},$('th',{text:s}));ks.forEach(function(k){r.appendChild($('td',{text:t.m[k][i]==null?'–':cm(t.m[k][i])}));});b.appendChild(r);});if(t.l)d.appendChild($('h3',{text:t.l}));d.appendChild(b);});
+ d.appendChild($('p',{cls:'muted',text:'Prenda en plano, según el fabricante.'+(p.dw?' El ancho es el de la cintura.':'')+' El hueco para estampar es menor.'}));return d;}
 function vStock(){var s=$('input',{type:'search',placeholder:'Prenda, referencia, talla o color',value:view.q||'','aria-label':'Buscar en el stock'}),list=$('div',{style:'margin-top:12px'});app.appendChild(back());
  app.appendChild($('div',{cls:'card',style:'margin-top:12px'},$('h2',{text:'Stock'}),$('p',{cls:'muted',text:'De la tablet, del '+STK.label+'. Libre es lo que no está reservado ni lo pide otro encargo.'}),s,list));
  function fill(){view.q=s.value;var k=flat(s.value).split(/\s+/).filter(Boolean),by={},c=0,t0=told();list.textContent='';
@@ -232,9 +238,9 @@ function vLine(){var D=S.draft.new||{},l=D.e,p=l&&prod(l.i);if(!p)return go({v:'
  if(!l.r.length)addRow();
  function drawRows(){rows.textContent='';l.r.forEach(function(x,i){
    var a=opts($('select',{'aria-label':'Talla'}),sz.map(function(s,n){return[n,s[2]];}),sz.findIndex(function(s){return s[0]===x[0]&&s[1]===x[1];})),b=col.length?opts($('select',{'aria-label':'Color'}),col,x[2]):null,o=$('output',{text:String(x[3])});
-   a.onchange=function(){var s=sz[a.value];x[0]=s[0];x[1]=s[1];calc();};if(b)b.onchange=function(){x[2]=b.value;calc();};
+   a.onchange=function(){var s=sz[a.value];x[0]=s[0];x[1]=s[1];var z=rows.children[i].querySelector('.sz');if(z)z.textContent=sizeTxt(p,x);calc();};if(b)b.onchange=function(){x[2]=b.value;calc();};
    function st(d){return function(){x[3]=Math.min(9999,Math.max(1,x[3]+d));o.textContent=x[3];calc();};}
-   rows.appendChild($('div',{cls:'lrow'},$('div',{cls:'two'},a,b),$('div',{cls:'lq'},$('div',{cls:'step'},$('button',{text:'−','aria-label':'Una menos',on:st(-1)}),o,$('button',{text:'+','aria-label':'Una más',on:st(1)})),$('button',{text:'+10',on:st(10)}),l.r.length>1?$('button',{text:'Quitar',on:function(){l.r.splice(i,1);drawRows();calc();}}):null),$('div',{cls:'muted pu'})));});}
+   rows.appendChild($('div',{cls:'lrow'},$('div',{cls:'two'},a,b),$('div',{cls:'lq'},$('div',{cls:'step'},$('button',{text:'−','aria-label':'Una menos',on:st(-1)}),o,$('button',{text:'+','aria-label':'Una más',on:st(1)})),$('button',{text:'+10',on:st(10)}),l.r.length>1?$('button',{text:'Quitar',on:function(){l.r.splice(i,1);drawRows();calc();}}):null),$('div',{cls:'muted pu'}),p.d?$('div',{cls:'muted sz',text:sizeTxt(p,x)}):null));});}
  var P=Object.keys(CAT.pos).filter(function(k){return!!CAT.pos[k].c===!!p.c;}),Z=Object.keys(CAT.sizes).filter(function(k){return!!CAT.sizes[k].c===!!p.c;});
  function drawMarks(){marks.textContent='';if(p.o){if(p.m)marks.appendChild($('p',{cls:'muted',text:'Marcaje incluido: '+p.m}));return;}
   l.mk.forEach(function(m,i){var free=P.filter(function(k){return k===m[0]||!l.mk.some(function(y){return y[0]===k;});}),a=opts($('select',{'aria-label':'Posición del marcaje'}),free.map(function(k){return[k,CAT.pos[k].l];}),m[0]),z=p.c?null:opts($('select',{'aria-label':'Tamaño del marcaje'}),Z.map(function(k){return[k,CAT.sizes[k].l];}),m[1]);
@@ -245,7 +251,7 @@ function vLine(){var D=S.draft.new||{},l=D.e,p=l&&prod(l.i);if(!p)return go({v:'
   else{var t=opts($('select'),Object.keys(CAT.tech).map(function(k){return[k,CAT.tech[k]];}),l.tech);t.onchange=function(){l.tech=t.value;save();};marks.appendChild(field('Técnica',t));}}
  drawRows();drawMarks();
  card.appendChild(rows);card.appendChild($('button',{cls:'wide',text:'Añadir otra talla o color',on:function(){addRow();drawRows();calc();}}));
- card.appendChild($('h2',{style:'margin-top:18px',text:'Marcajes'}));card.appendChild(marks);card.appendChild(tot);
+ if(p.d)card.appendChild(sizeTab(p));card.appendChild($('h2',{style:'margin-top:18px',text:'Marcajes'}));card.appendChild(marks);card.appendChild(tot);
  card.appendChild($('button',{cls:'p wide',style:'margin-top:14px',text:D.ei>=0?'Guardar cambios':'Añadir al encargo',on:function(){
   if(col.length>1&&l.r.some(function(x){return!x[2];}))return err(card,'Elige el color de cada fila.');
   if(!p.o&&!l.mk.length&&!l.nm)return err(card,'Añade un marcaje o marca «Va sin marcaje».');
