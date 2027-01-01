@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-var VER=8,CAT=null,STK=null,DATA={exp:'',at:'',label:'',orders:[]};
+var VER=9,CAT=null,STK=null,DATA={exp:'',at:'',label:'',orders:[]};
 var KEY='krea-movil',PAY=['Efectivo','Bizum','Tarjeta','Transferencia','Otro'];
 var ACT={ped:['Prendas pedidas','Pedidas','ord'],rec:['Prendas recibidas','Recibidas','rec'],mar:['Prendas marcadas','Marcadas','mar'],ent:['Entregar prendas','Entregadas','del']};
 var app=document.getElementById('app'),bar=document.getElementById('bar');
@@ -30,6 +30,11 @@ function state(o){var s={l:o.l.map(function(x){return{t:x.t,q:x.q,nm:x.nm,ord:x.
 function sum(s,f){return s.l.reduce(function(a,x){return a+x[f];},0);}
 function order(n){return DATA.orders.filter(function(o){return o.n===n;})[0];}
 function money(o,g){return eur(g*o.base/o.total)+' sin IVA ('+eur(g)+' con IVA)';}
+
+/* Precio de una prenda, sin y con IVA; si la línea lleva varias, también su total */
+function ovat(o,b){return eur(b)+' sin IVA ('+eur(o.base?b*o.total/o.base:b)+' con IVA)';}
+function lprice(o,L,q){if(typeof L.pu!=='number')return null;if(!L.pu&&!L.pt)return $('div',{cls:'price',text:L.rp?'Reposición, sin cargo':'Sin cargo'});
+ return $('div',{cls:'price'},$('div',{text:(q>1?'Cada una: ':'')+ovat(o,L.pu)}),q>1?$('div',{text:'Total: '+ovat(o,L.pt)}):null);}
 
 function describe(n){var o=n.o&&order(n.o),h=n.o?n.o+' · '+(n.c||'')+'\n':'',d=es(n.date);
  if(ACT[n.k])return h+ACT[n.k][1]+' ('+d+'): '+n.u.map(function(u){return u[1]+' × '+u[2];}).join('; ')+(n.x?'\nNota: '+n.x:'');
@@ -129,7 +134,8 @@ function vOrder(o){var t=state(o),u=sum(t,'q');
  b('DTI pedido',t.d.filter(function(x){return x.s==='no';}).length,{v:'dti',n:o.n,s:'pedido'});b('DTI recibido',t.d.filter(function(x){return x.s!=='recibido';}).length,{v:'dti',n:o.n,s:'recibido'});
  c.appendChild(g);app.appendChild(c);
  c=$('div',{cls:'card'},$('h2',{text:'Prendas y DTI'}));
- t.l.forEach(function(x){c.appendChild($('div',{cls:'row'},$('div',{},$('b',{text:x.q+' × '+x.t}),$('div',{cls:'muted',text:'Pedidas '+x.ord+' · Recibidas '+x.rec+' · Marcadas '+x.mar+' · Entregadas '+x.del}))));});
+ t.l.forEach(function(x,i){c.appendChild($('div',{cls:'row'},$('div',{},$('b',{text:x.q+' × '+x.t}),lprice(o,o.l[i],x.q),$('div',{cls:'muted',text:'Pedidas '+x.ord+' · Recibidas '+x.rec+' · Marcadas '+x.mar+' · Entregadas '+x.del}))));});
+ (o.ex||[]).forEach(function(x){c.appendChild($('div',{cls:'row'},$('div',{},$('b',{text:x.t}),$('div',{cls:'price',text:ovat(o,x.pt)}))));});
  t.d.forEach(function(x){c.appendChild($('div',{cls:'row'},$('div',{},$('b',{text:'DTI: '+x.t}),$('div',{cls:'muted',text:x.s==='no'?'Sin pedir':x.s==='pedido'?'Pedido':'Recibido'}))));});
  app.appendChild(c);}
 
@@ -190,7 +196,7 @@ function vTodo(k){var T=todo(),R=T[k],card=$('div',{cls:'card',style:'margin-top
 function vAct(o,k){var t=state(o),f=ACT[k][2],card=$('div',{cls:'card',style:'margin-top:12px'},$('h2',{text:ACT[k][0]}),$('p',{cls:'muted',text:o.c+'. '+(k==='ped'?'Salen todas las que faltan.':'Salen las que ya estaban '+{rec:'pedidas',mar:'recibidas',ent:'marcadas'}[k]+' en la tablet.')+' Corrige lo que no cuadre.'})),val=[],outs=[],lefts=[],prev={rec:'ord',mar:'rec',ent:'mar'}[k];
  t.l.forEach(function(x,i){var left=x.q-x[f];if(left<=0)return;val[i]=prev?Math.min(left,Math.max(0,x[prev]-x[f])):left;var out=$('output',{text:String(val[i])});outs[i]=out;lefts[i]=left;
   function st(d){return function(){val[i]=Math.min(left,Math.max(0,val[i]+d));out.textContent=val[i];};}
-  card.appendChild($('div',{cls:'row'},$('div',{cls:'step'},$('button',{text:'−','aria-label':'Una menos',on:st(-1)}),out,$('button',{text:'+','aria-label':'Una más',on:st(1)})),$('div',{text:x.t})));});
+  card.appendChild($('div',{cls:'row'},$('div',{cls:'step'},$('button',{text:'−','aria-label':'Una menos',on:st(-1)}),out,$('button',{text:'+','aria-label':'Una más',on:st(1)})),$('div',{text:x.t},k==='ent'?lprice(o,o.l[i],1):null)));});
  if(prev)card.appendChild($('button',{cls:'wide',text:'Poner todas las que faltan',on:function(){lefts.forEach(function(v,i){val[i]=v;outs[i].textContent=v;});}}));
  var d=dateIn(),x=$('input',{maxLength:200});card.appendChild(field('Fecha',d));card.appendChild(field('Nota (opcional)',x));
  card.appendChild($('button',{cls:'p wide',style:'margin-top:14px',text:'Anotar',on:function(){var u=[];val.forEach(function(v,i){if(v>0)u.push([i,v,o.l[i].t,o.l[i].k]);});if(!u.length)return err(card,'Pon al menos una prenda.');
