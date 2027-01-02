@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-var VER=10,CAT=null,STK=null,DATA={exp:'',at:'',label:'',orders:[]};
+var VER=11,CAT=null,STK=null,DATA={exp:'',at:'',label:'',orders:[]};
 var KEY='krea-movil',PAY=['Efectivo','Bizum','Tarjeta','Transferencia','Otro'];
 var ACT={ped:['Prendas pedidas','Pedidas','ord'],rec:['Prendas recibidas','Recibidas','rec'],mar:['Prendas marcadas','Marcadas','mar'],ent:['Entregar prendas','Entregadas','del']};
 var app=document.getElementById('app'),bar=document.getElementById('bar');
@@ -146,7 +146,8 @@ function vOrder(o){var t=state(o),u=sum(t,'q');
  var F=fams(o,t);if(F.length){c=$('div',{cls:'card'},$('h2',{text:'Por familias'}));
   F.forEach(function(f){var k=[$('strong',{text:f.w||'Sin asignar'}),$('span',{cls:'muted',text:'Entregadas '+f.del+' de '+f.u}),$('span',{text:'Total: '+eur(f.b)+' sin IVA ('+eur(f.g)+' con IVA)'})];
    if(f.w)k.push($('span',{text:f.pend>0?'Por cobrar: '+money(o,f.pend):'Cobrado'}));
-   var e=f.w?$('button',{cls:'ord',on:function(){go({v:'fam',n:o.n,w:f.w});}}):$('div',{cls:'row fam'});k.forEach(function(x){e.appendChild(x);});c.appendChild(e);});
+   var e=f.w?$('button',{cls:'ord',on:function(){go({v:'fam',n:o.n,w:f.w});}}):$('div',{cls:'row fam'});k.forEach(function(x){e.appendChild(x);});c.appendChild(e);
+   if(f.w&&(f.del<f.u||f.pend>0)){e.style.marginBottom='8px';c.appendChild($('div',{cls:'two',style:'margin-bottom:18px'},$('button',{disabled:f.del>=f.u,'aria-label':'Entregar a '+f.w,text:'Entregar'+(f.del<f.u?' ('+(f.u-f.del)+')':''),on:function(){go({v:'act',n:o.n,k:'ent',w:f.w});}}),$('button',{cls:'p',disabled:f.pend<=0,'aria-label':'Cobrar a '+f.w,text:'Cobrar',on:function(){go({v:'cob',n:o.n,w:f.w});}})));}});
   if(o.fx)c.appendChild($('div',{cls:'row fam'},$('strong',{text:'Aparte'}),$('span',{cls:'muted',text:'Descuentos, transporte y otros, sin repartir'}),$('span',{text:eur(o.fx[0])+' sin IVA ('+eur(o.fx[1])+' con IVA)'})));
   app.appendChild(c);}
  c=$('div',{cls:'card'},$('h2',{text:'Prendas y DTI'}));
@@ -155,6 +156,11 @@ function vOrder(o){var t=state(o),u=sum(t,'q');
  t.d.forEach(function(x){c.appendChild($('div',{cls:'row'},$('div',{},$('b',{text:'DTI: '+x.t}),$('div',{cls:'muted',text:x.s==='no'?'Sin pedir':x.s==='pedido'?'Pedido':'Recibido'}))));});
  app.appendChild(c);}
 
+/* En un encargo de varias familias, a quién se cobra o se entrega. Cambiarlo vuelve a abrir la pantalla con lo suyo */
+function famSel(o,t,F,card,v){var L=fams(o,t).filter(function(f){return f.w&&(v.v==='cob'?f.pend>0:f.del<f.u)||F&&same(f.w,F.w);});if(!L.length)return;
+ var s=$('select');s.appendChild($('option',{value:'',text:'Todo el encargo, sin decir familia'}));
+ L.forEach(function(f){s.appendChild($('option',{value:f.w,text:f.w+' · '+(v.v==='cob'?'faltan '+eur(f.pend)+' con IVA':(f.u-f.del)+' por entregar')}));});
+ s.value=F?F.w:'';s.onchange=function(){var x={n:o.n,v:v.v};if(v.k)x.k=v.k;if(s.value)x.w=s.value;go(x);};card.appendChild(field(v.v==='cob'?'De quién es el cobro':'Para quién es',s));}
 function vFam(o,w){var t=state(o),f=famOf(o,t,w);if(!f)return vOrder(o);app.appendChild(back({v:'ord',n:o.n}));
  var c=$('div',{cls:'card',style:'margin-top:12px'},$('h2',{text:f.w}),$('p',{cls:'muted',style:'margin:0 0 8px',text:o.c+' · '+o.n}),$('p',{style:'margin:0'},'Total: '+eur(f.b)+' sin IVA ('+eur(f.g)+' con IVA)'),$('p',{style:'margin:0 0 12px'},$('b',{text:f.pend>0?'Por cobrar: '+money(o,f.pend):'Cobrado'})));
  c.appendChild($('div',{cls:'two'},$('button',{cls:'p',disabled:f.del>=f.u,text:'Entregar'+(f.del<f.u?' ('+(f.u-f.del)+')':''),on:function(){go({v:'act',n:o.n,k:'ent',w:f.w});}}),$('button',{cls:'p',disabled:f.pend<=0,text:'Cobrar',on:function(){go({v:'cob',n:o.n,w:f.w});}})));app.appendChild(c);
@@ -217,6 +223,7 @@ function vTodo(k){var T=todo(),R=T[k],card=$('div',{cls:'card',style:'margin-top
  if(DATA.acc)card.appendChild($('p',{cls:'muted',style:'margin-top:12px',text:'Los presupuestos aceptados que aún no son encargo solo salen en la tablet.'}));}
 
 function vAct(o,k,w){var t=state(o),F=famOf(o,t,w),B=F?{v:'fam',n:o.n,w:F.w}:{v:'ord',n:o.n},f=ACT[k][2],card=$('div',{cls:'card',style:'margin-top:12px'},$('h2',{text:ACT[k][0]}),$('p',{cls:'muted',text:o.c+(F?' · '+F.w:'')+'. '+(k==='ped'?'Salen todas las que faltan.':'Salen las que ya estaban '+{rec:'pedidas',mar:'recibidas',ent:'marcadas'}[k]+' en la tablet.')+' Corrige lo que no cuadre.'})),val=[],outs=[],lefts=[],prev={rec:'ord',mar:'rec',ent:'mar'}[k];
+ if(k==='ent')famSel(o,t,F,card,{v:'act',k:k});
  t.l.forEach(function(x,i){var left=x.q-x[f];if(F){var y=F.l.filter(function(z){return z.i===i;})[0];left=y?Math.min(left,y.n-y.del):0;}if(left<=0)return;val[i]=prev?Math.min(left,Math.max(0,x[prev]-x[f])):left;var out=$('output',{text:String(val[i])});outs[i]=out;lefts[i]=left;
   function st(d){return function(){val[i]=Math.min(left,Math.max(0,val[i]+d));out.textContent=val[i];};}
   card.appendChild($('div',{cls:'row'},$('div',{cls:'step'},$('button',{text:'−','aria-label':'Una menos',on:st(-1)}),out,$('button',{text:'+','aria-label':'Una más',on:st(1)})),$('div',{text:x.t},k==='ent'?lprice(o,o.l[i],1):null)));});
@@ -235,6 +242,7 @@ function vDti(o,s){var t=state(o),card=$('div',{cls:'card',style:'margin-top:12p
 function sel(a){var s=$('select');a.forEach(function(p){s.appendChild($('option',{text:p,value:p}));});return s;}
 function paySel(){return sel(DATA.pay||PAY);}
 function vCob(o,w0){var t=state(o),F=famOf(o,t,w0),B=F?{v:'fam',n:o.n,w:F.w}:{v:'ord',n:o.n},E=F?F.pend:t.pend,r=o.base/o.total,card=$('div',{cls:'card',style:'margin-top:12px'},$('h2',{text:'Cobrar'}),$('p',{cls:'muted',text:o.c+(F?' · '+F.w:'')+'. Pendiente: '+money(o,E)}));
+ famSel(o,t,F,card,{v:'cob'});
  var n=$('input',{inputMode:'decimal',value:dec(E*r)}),g=$('input',{inputMode:'decimal',value:dec(E)}),w=$('p',{cls:'warn',hidden:true,style:'margin-top:10px'}),d=dateIn(),m=paySel(),x=$('input',{maxLength:200});
  function chk(){w.hidden=num(g.value)<=E+.004;w.textContent='Es más de lo pendiente. Puedes anotarlo, pero revísalo en la tablet.';}
  n.oninput=function(){var v=num(n.value);g.value=v?dec(Math.abs(Math.round(E*r*100)/100-v)<.001?E:v/r):'';chk();};g.oninput=function(){var v=num(g.value);n.value=v?dec(v*r):'';chk();};
